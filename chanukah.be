@@ -1,6 +1,6 @@
 # @name Chanukah
 # @desc Animated menorah, spinning dreidel & night-aware Chanukah humor (52x16 & 32x8)
-# @version 1.4
+# @version 1.5
 # @config sundown_hour number "Candle-lighting hour (24h)" default=17 min=15 max=22
 # @config sundown_minute number "Candle-lighting minute" default=0 min=0 max=59
 # @config countdown_days number "Countdown days before Night 1" default=7 min=0 max=30
@@ -259,6 +259,17 @@ class Chanukah
     self.dreidel_mode = false
     self.pick_message()
     self.show_count += 1
+  end
+
+  # Called ~once per second by AWTRIX NG (even when autoTransition is off / app is pinned)
+  def loop()
+    var prev_night = self.active_night
+    var prev_days = self.days_until
+    self.update_calendar()
+    if self.active_night != prev_night || self.days_until != prev_days
+      self.pick_message()
+      self.start_ms = now_ms()
+    end
   end
 
   def duration()
@@ -729,6 +740,15 @@ class Chanukah
     end
 
     var scroll_t = elapsed - 4400
+    var scroll_done_ms = (self.text_w + width() + 16) * 52
+    if scroll_t >= scroll_done_ms
+      # Loop cleanly when app stays pinned on screen (autoTransition: false)
+      self.show_count += 1
+      self.pick_message()
+      self.start_ms = now_ms()
+      return
+    end
+
     if is_large
       self.draw_phase2_large(scroll_t)
     else
