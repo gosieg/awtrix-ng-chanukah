@@ -1,6 +1,14 @@
 # AWTRIX NG Chanukah Native App
 
-A native **Berry** app for **AWTRIX NG** (Ulanzi TC001 / TC002 / ESP32 32×8 LED matrices) that knows which night of Chanukah it is, lights the exact number of candles on an animated golden Hanukkiah, spins a dreidel, and scrolls night-specific Chanukah jokes.
+A native **Berry** app for **AWTRIX NG** (Ulanzi TC001 / TC002 / ESP32 32×8 & 52×16 LED matrices) that knows which night of Chanukah it is, lights the exact number of candles on an animated golden Hanukkiah, spins a dreidel, and scrolls night-specific Chanukah jokes.
+
+> **[Launch Live Interactive Preview in Browser →](https://gosieg.github.io/awtrix-ng-chanukah/)** (pick any night 1–8, toggle 52×16 / 32×8, and spin the interactive dreidel)
+
+## Previews
+
+| Animated Menorah (Night 8) | Spinning Dreidel & Jokes | Pre-Chanukah Countdown |
+| :---: | :---: | :---: |
+| ![Menorah](docs/previews/menorah.gif) | ![Dreidel and Jokes](docs/previews/dreidel.gif) | ![Countdown](docs/previews/countdown.gif) |
 
 ## Features
 

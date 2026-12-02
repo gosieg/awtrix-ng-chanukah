@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AWTRIX NG Chanukah — Live Matrix Preview</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #131c30 0%, #090d16 65%);
+      color: #e6edf3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 780px;
+      background: #101726;
+      border: 1px solid #23304a;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .header a { color: #58a6ff; text-decoration: none; font-size: 13px; }
+    .header a:hover { text-decoration: underline; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #212d44;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button, select {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid #2d3c57;
+      background: #172236;
+      color: #d6deeb;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover, select:hover { background: #20304c; border-color: #3f547a; }
+    button.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    button.accent {
+      background: #2d2612;
+      border-color: #6b5418;
+      color: #fcd34d;
+      font-weight: 600;
+    }
+    button.accent:hover { background: #3b3117; }
+    .bezel {
+      background: #07090e;
+      border: 1px solid #1e2536;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.45);
+      overflow-x: auto;
+    }
+    canvas { display: block; width: 100%; height: auto; border-radius: 6px; image-rendering: pixelated; }
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .badge { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="header">
+      <h1>AWTRIX NG — Chanukah App Preview</h1>
+      <a href="https://github.com/gosieg/awtrix-ng-chanukah" target="_blank" rel="noopener">View on GitHub →</a>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+        <button data-mode="menorah" class="mode-btn active">Menorah</button>
+        <button data-mode="jokes" class="mode-btn">Dreidel &amp; Jokes</button>
+        <button data-mode="countdown" class="mode-btn">Countdown</button>
+        <select id="night-select" title="Select Chanukah Night">
+          <option value="1">Night 1</option>
+          <option value="2">Night 2</option>
+          <option value="3">Night 3</option>
+          <option value="4">Night 4</option>
+          <option value="5">Night 5</option>
+          <option value="6">Night 6</option>
+          <option value="7">Night 7</option>
+          <option value="8" selected>Night 8</option>
+        </select>
+        <button id="btn-dreidel" class="accent">Spin Dreidel</button>
+      </div>
+      <div class="btn-group">
+        <button data-res="large" class="res-btn active">52×16</button>
+        <button data-res="small" class="res-btn">32×8</button>
+      </div>
+    </div>
+
+    <div class="bezel">
+      <canvas id="matrix"></canvas>
+    </div>
+
+    <div class="footer">
+      <span id="mode-desc"></span>
+      <span id="phase-badge" class="badge">52×16 · Ulanzi TC002</span>
+    </div>
+  </div>
+
+  <script>
+    const FONT = {
+      'A':['010','101','111','101','101'],'B':['110','101','110','101','110'],'C':['011','100','100','100','011'],
+      'D':['110','101','101','101','110'],'E':['111','100','110','100','111'],'F':['111','100','110','100','100'],
+      'G':['011','100','101','101','011'],'H':['101','101','111','101','101'],'I':['111','010','010','010','111'],
+      'J':['001','001','001','101','010'],'K':['101','101','110','101','101'],'L':['100','100','100','100','111'],
+      'M':['101','111','111','101','101'],'N':['110','101','101','101','101'],'O':['010','101','101','101','010'],
+      'P':['110','101','110','100','100'],'Q':['010','101','101','011','001'],'R':['110','101','110','101','101'],
+      'S':['011','100','010','001','110'],'T':['111','010','010','010','010'],'U':['101','101','101','101','111'],
+      'V':['101','101','101','101','010'],'W':['101','101','111','111','101'],'X':['101','101','010','101','101'],
+      'Y':['101','101','010','010','010'],'Z':['111','001','010','100','111'],
+      '0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['110','001','010','100','111'],
+      '3':['110','001','010','001','110'],'4':['101','101','111','001','001'],'5':['111','100','110','001','110'],
+      '6':['011','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],
+      '9':['111','101','111','001','110'],':':['0','1','0','1','0'],'!':['1','1','1','0','1'],
+      '.':['0','0','0','0','1'],'?':['111','001','010','000','010'],'%':['101','001','010','100','101'],
+      ' ':['00','00','00','00','00'],'-':['000','000','111','000','000']
+    };
+
+    const CANDLE_COLORS = [0x2288FF, 0xDDDDFF, 0x00CCFF, 0xAA44FF, 0xFF44AA, 0x22DD88, 0x44AAFF, 0xFFFFFF];
+    const JOKES = [
+      ["1 CANDLE LIT! PACE YOURSELF ON THE LATKES!", "OIL LEVEL 100%. SOCKS RECEIVED: 1 PAIR.", "CHAG SAMEACH! STILL SPELLING CHANUKAH WRONG!"],
+      ["ALREADY SMELL LIKE FRIED POTATOES. NO REGRETS.", "APPLESAUCE VS SOUR CREAM. CHOOSE WISELY!", "2 CANDLES LIT. GELT SUPPLY CRITICALLY LOW."],
+      ["DREIDEL RIGGED? CALLING THE RABBI.", "3 CANDLES. HOUSE NOW 40% LATKE SMOKE.", "STILL NO PONY. JUST MORE CHOCOLATE COINS."],
+      ["HALFWAY THERE! BLOOD TYPE IS NOW CANOLA OIL.", "4 CANDLES. LANDLORD THINKS IT IS A FIRE HAZARD.", "SUFGANIYOT STATUS: JELLY ON MY SHIRT."],
+      ["OVER HALFWAY! RUNNING OUT OF MATCHING CANDLES.", "5 CANDLES. THE SHAMASH IS WORKING OVERTIME.", "SPUN SHIN 4 TIMES. DECLARING GELT BANKRUPTCY."],
+      ["6 CANDLES! ROOM NOW OFFICIALLY HEATED BY WAX.", "2 NIGHTS LEFT TO ARGUE HOW TO SPELL HANUKKAH.", "ATE 6 SUFGANIYOT. CALL IT A MIRACLE."],
+      ["ALMOST FULL BRIGHTNESS! SUNGLASSES RECOMMENDED.", "7 CANDLES. THE SMOKE DETECTOR IS NERVOUS.", "1 NIGHT LEFT! HIDE THE GOOD CHOCOLATE GELT!"],
+      ["ZOT CHANUKAH! FULL MENORAH! MAXIMUM LUMENS!", "ALL 8 LIT! MADE IT ON ONE TINY JUG OF OIL!", "GRAND FINALE! EAT EVERY LATKE IN THE HOUSE!"]
+    ];
+    const DREIDEL_LABELS = ["NUN! NOTHING!", "GIMEL! ALL GELT!", "HAY! TAKE HALF!", "SHIN! PAY UP!"];
+    const DREIDEL_GLYPHS = [
+      ["011","001","001","001","111"],
+      ["110","010","010","111","101"],
+      ["111","001","101","101","101"],
+      ["101","111","111","101","111"]
+    ];
+
+    let mode = 'menorah', isLarge = true, activeNight = 8, startMs = performance.now();
+    let dreidelMode = false, dreidelStartMs = 0, dreidelResult = -1, showCount = 0;
+    let W = 52, H = 16, fb = new Uint32Array(W * H);
+
+    function clear() { fb.fill(0); }
+    function pixel(x, y, col) {
+      x = Math.floor(x); y = Math.floor(y);
+      if (x >= 0 && x < W && y >= 0 && y < H) fb[y * W + x] = col;
+    }
+    function rect_fill(x, y, w, h, col) {
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) pixel(x + dx, y + dy, col);
+    }
+    function text_ink_width(str) {
+      let w = 0;
+      for (let i = 0; i < str.length; i++) {
+        const g = FONT[str[i].toUpperCase()] || FONT[' '];
+        w += g[0].length + (i < str.length - 1 ? 1 : 0);
+      }
+      return w;
+    }
+    function text(x, y, str, col) {
+      let cx = Math.floor(x), topY = Math.floor(y) - 4;
+      for (let i = 0; i < str.length; i++) {
+        const g = FONT[str[i].toUpperCase()] || FONT[' '];
+        const gw = g[0].length;
+        for (let r = 0; r < 5; r++) for (let c = 0; c < gw; c++) if (g[r][c] === '1') pixel(cx + c, topY + r, col);
+        cx += gw + 1;
+      }
+    }
+    function flame_color(idx, t) {
+      return [0xFF5500, 0xFF8800, 0xFFCC00, 0xFFEE55, 0xFFAA00, 0xFF7700][(Math.floor(t / 70) + idx * 3) % 6];
+    }
+
+    function draw_menorah_large(elapsed, nights) {
+      const st = Math.floor(elapsed / 260) % 4;
+      const s1 = (st === 0 || st === 2) ? 0x112255 : 0x4488EE;
+      const s2 = (st === 1 || st === 3) ? 0x112255 : 0x4488EE;
+      pixel(1,1,s1); pixel(3,4,s2); pixel(50,1,s2); pixel(48,4,s1); pixel(1,10,s2); pixel(50,10,s1);
+      const gold_hi = 0xEEAA22, gold_mid = 0xBB770A, gold_dim = 0x6E4405;
+      rect_fill(18,15,17,1,gold_mid); rect_fill(21,14,11,1,gold_hi); rect_fill(25,9,3,6,gold_hi);
+      rect_fill(11,13,31,1,gold_dim); rect_fill(8,12,37,1,gold_mid); rect_fill(6,11,41,1,gold_hi);
+      rect_fill(25,11,3,4,gold_hi);
+      const cx = [46,41,36,31,21,16,11,6];
+      for (let i = 0; i < 8; i++) { rect_fill(cx[i] - 1, 10, 3, 1, gold_hi); pixel(cx[i], 11, 0xFFCC44); }
+      rect_fill(25, 8, 3, 1, 0xFFCC44);
+      if (nights > 0) {
+        pixel(26,7,0x1166DD); pixel(26,6,0x3399FF); pixel(26,5,0xAADDFF); pixel(26,4,0xFFFFFF);
+        if (elapsed >= 150) {
+          const sway = (Math.floor(elapsed / 140) % 3) - 1;
+          pixel(26,3,0xFFFFCC); pixel(26,2,flame_color(9,elapsed)); pixel(26 + sway,1,0xFF6600);
+          if (Math.floor(elapsed / 180) % 5 === 0) pixel(26,0,0xFF4400);
+        }
+        for (let i = 0; i < nights; i++) {
+          const x = cx[i], wax = CANDLE_COLORS[i];
+          pixel(x,9,wax); pixel(x,8,wax); pixel(x,7,wax); pixel(x,6,0xEEEEEE);
+          const lit_at = 420 + ((nights - 1) - i) * 170;
+          if (elapsed >= lit_at) {
+            const sway = ((Math.floor(elapsed / 130) + i) % 3) - 1;
+            pixel(x - 1,4,0x331400); pixel(x + 1,4,0x331400);
+            pixel(x,5,0xFFFFCC); pixel(x,4,flame_color(i,elapsed)); pixel(x + sway,3,0xFF6600);
+            if ((Math.floor(elapsed / 120) + i * 5) % 8 === 0) pixel(x,2,0xFF4400);
+          }
+        }
+      }
+    }
+
+    function draw_dreidel_large(t, ox, oy) {
+      const frame = Math.floor(t / 110) % 4;
+      rect_fill(ox + 4, oy, 2, 3, 0xFFCC22);
+      rect_fill(ox + 2, oy + 3, 6, 1, 0x55AAFF);
+      if (frame === 0 || frame === 2) {
+        rect_fill(ox + 1, oy + 4, 8, 7, 0x2288FF);
+        rect_fill(ox + 2, oy + 4, 6, 1, 0x55AAFF);
+        rect_fill(ox + 4, oy + 6, 2, 3, 0xBBEEFF);
+      } else if (frame === 1) {
+        rect_fill(ox + 2, oy + 4, 6, 7, 0x55AAFF);
+        rect_fill(ox + 4, oy + 5, 2, 5, 0xFFFFFF);
+      } else {
+        rect_fill(ox + 4, oy + 4, 2, 7, 0xFFFFFF);
+      }
+      rect_fill(ox + 2, oy + 11, 6, 1, 0x2288FF);
+      rect_fill(ox + 3, oy + 12, 4, 1, 0x55AAFF);
+      rect_fill(ox + 4, oy + 13, 2, 1, 0xFFCC22);
+    }
+
+    function draw_menorah_small(elapsed, nights) {
+      const st = Math.floor(elapsed / 250) % 4;
+      const c1 = (st === 0 || st === 2) ? 0x113366 : 0x3377CC, c2 = (st === 1 || st === 3) ? 0x113366 : 0x3377CC;
+      pixel(0,1,c1); pixel(31,1,c2); pixel(1,5,c2); pixel(30,5,c1);
+      rect_fill(11,7,9,1,0xAA6E08); rect_fill(6,6,19,1,0x664004); pixel(15,6,0xDD9911); pixel(15,7,0xDD9911);
+      rect_fill(3,5,25,1,0xAA6E08);
+      const cx = [27,24,21,18,12,9,6,3];
+      for (let i = 0; i < 8; i++) pixel(cx[i],5,0xDD9911);
+      pixel(15,4,0xDD9911);
+      if (nights > 0) {
+        pixel(15,3,0x3399FF); pixel(15,2,0xCCEEFF);
+        if (elapsed >= 150) { pixel(15,1,0xFFFFAA); pixel(15,0,flame_color(9,elapsed)); }
+        for (let i = 0; i < nights; i++) {
+          const x = cx[i], wax = CANDLE_COLORS[i];
+          pixel(x,4,wax); pixel(x,3,wax);
+          if (elapsed >= 450 + ((nights - 1) - i) * 180) {
+            pixel(x,2,0xFFFF99); pixel(x,1,flame_color(i,elapsed));
+            if ((Math.floor(elapsed / 120) + i * 5) % 9 === 0) pixel(x,0,0xFF6600);
+          }
+        }
+      }
+    }
+
+    function draw_dreidel_small(t) {
+      const frame = Math.floor(t / 120) % 4;
+      pixel(3,0,0xFFCC22); pixel(3,1,0xFFCC22);
+      if (frame === 0 || frame === 2) { rect_fill(1,2,5,4,0x2288FF); pixel(3,3,0x88CCFF); pixel(3,4,0x88CCFF); }
+      else if (frame === 1) { rect_fill(2,2,3,4,0x88CCFF); pixel(3,3,0xFFFFFF); }
+      else rect_fill(3,2,1,4,0xFFFFFF);
+      rect_fill(2,6,3,1,0x2288FF); pixel(3,7,0xFFCC22);
+    }
+
+    function draw_glyph_2x(idx, ox, oy, col) {
+      const g = DREIDEL_GLYPHS[idx];
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (g[r][c] === '1') rect_fill(ox + c * 2, oy + r * 2, 2, 2, col);
+    }
+    function draw_glyph_small(idx, ox, oy, col) {
+      const g = DREIDEL_GLYPHS[idx];
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (g[r][c] === '1') pixel(ox + c, oy + r, col);
+    }
+
+    const canvas = document.getElementById('matrix');
+    const ctx = canvas.getContext('2d');
+    function paintCanvas() {
+      const pitch = isLarge ? 14 : 22, cw = W * pitch, ch = H * pitch;
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+      ctx.fillStyle = '#07090e'; ctx.fillRect(0, 0, cw, ch);
+      const pad = isLarge ? 1.8 : 2.6, size = pitch - pad * 2, rad = isLarge ? 2.5 : 3.5;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const col = fb[y * W + x], px = x * pitch + pad, py = y * pitch + pad;
+          if (col === 0) {
+            ctx.fillStyle = '#141925'; ctx.beginPath(); ctx.roundRect(px, py, size, size, rad); ctx.fill();
+          } else {
+            const r = (col >> 16) & 255, g = (col >> 8) & 255, b = col & 255;
+            ctx.shadowColor = `rgba(${r},${g},${b},0.65)`; ctx.shadowBlur = isLarge ? 7 : 9;
+            ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.beginPath(); ctx.roundRect(px, py, size, size, rad); ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        }
+      }
+    }
+
+    function renderFrame(now) {
+      clear();
+      const elapsed = now - startMs;
+      if (dreidelMode) {
+        const dt = now - dreidelStartMs;
+        if (isLarge) {
+          if (dt < 1200) {
+            draw_dreidel_large(dt * 2, 21 + ((Math.floor(dt / 60) % 5) - 2), 1);
+          } else {
+            const msg = DREIDEL_LABELS[dreidelResult], mw = text_ink_width(msg);
+            text(W - (Math.floor((dt - 1200) / 50) % (mw + W)), 14, msg, 0xFFCC22);
+            rect_fill(0, 0, 13, 16, 0); rect_fill(1, 1, 10, 14, 0x0B245A);
+            draw_glyph_2x(dreidelResult, 3, 3, 0xFFFFFF);
+            text(14, 6, "DREIDEL!", 0x55CCFF);
+            if (dt > 6200) { dreidelMode = false; startMs = now; updateUI(); }
+          }
+        } else {
+          if (dt < 1200) {
+            const cx = 15 + ((Math.floor(dt / 60) % 3) - 1), w = (Math.floor(dt / 70) % 2 === 0) ? 5 : 3;
+            pixel(cx,0,0xFFCC22); pixel(cx,1,0xFFCC22); rect_fill(cx - Math.floor(w / 2),2,w,4,0x2288FF);
+            pixel(cx,3,0xFFFFFF); pixel(cx,6,0x2288FF); pixel(cx,7,0xFFCC22);
+          } else {
+            const msg = DREIDEL_LABELS[dreidelResult], mw = text_ink_width(msg);
+            text(32 - (Math.floor((dt - 1200) / 55) % (mw + 36)), 6, msg, 0xFFCC22);
+            rect_fill(0, 0, 9, 8, 0); rect_fill(1, 0, 7, 8, 0x0A2255);
+            draw_glyph_small(dreidelResult, 3, 1, 0xFFFFFF);
+            if (dt > 6200) { dreidelMode = false; startMs = now; updateUI(); }
+          }
+        }
+      } else if (mode === 'menorah') {
+        isLarge ? draw_menorah_large(elapsed, activeNight) : draw_menorah_small(elapsed, activeNight);
+      } else if (mode === 'countdown') {
+        if (isLarge) {
+          draw_dreidel_large(elapsed, 1, 1);
+          rect_fill(12, 1, 1, 14, 0x102244);
+          const topLine = "3 DAYS TO", botLine = "CHANUKAH";
+          text(14 + Math.floor((38 - text_ink_width(topLine)) / 2), 6, topLine, 0xFFCC33);
+          text(14 + Math.floor((38 - text_ink_width(botLine)) / 2), 14, botLine, 0x55CCFF);
+        } else {
+          draw_dreidel_small(elapsed);
+          const msg = "3 DAYS";
+          text(9 + Math.floor((23 - text_ink_width(msg)) / 2), 6, msg, 0xFFCC33);
+        }
+      } else if (mode === 'jokes') {
+        const pool = JOKES[activeNight - 1], line = pool[showCount % pool.length];
+        const msg = isLarge ? line : ("NIGHT " + activeNight + ": " + line), mw = text_ink_width(msg);
+        if (isLarge) {
+          text(W - (Math.floor(elapsed / 52) % (mw + W + 16)), 14, msg, (showCount % 2 === 0) ? 0xFFCC33 : 0x55CCFF);
+          rect_fill(0, 0, 13, 16, 0); rect_fill(12, 1, 1, 14, 0x102244);
+          draw_dreidel_large(elapsed, 1, 1);
+          text(14, 6, "NIGHT " + activeNight, 0x88DDFF);
+          for (let i = 0; i < 8; i++) {
+            const px = 50 - i * 2;
+            if (i < activeNight) { pixel(px, 2, flame_color(i, elapsed)); pixel(px, 3, CANDLE_COLORS[i]); pixel(px, 4, CANDLE_COLORS[i]); }
+            else pixel(px, 4, 0x222A3A);
+          }
+        } else {
+          text(32 - (Math.floor(elapsed / 55) % (mw + 40)), 6, msg, (showCount % 2 === 0) ? 0xFFCC33 : 0x55CCFF);
+          rect_fill(0, 0, 9, 8, 0); draw_dreidel_small(elapsed);
+        }
+      }
+      paintCanvas();
+      requestAnimationFrame(renderFrame);
+    }
+
+    const DESCS = {
+      menorah: 'Phase 1 — Animated 9-branch Hanukkiah lighting candles sequentially with flickering flames & twinkling stars.',
+      jokes: 'Phase 2 — Spinning dreidel with mini candle pips & night-specific Chanukah humor.',
+      countdown: 'Pre-Chanukah countdown mode: alternates every 10s between static days/sunset timer and empty menorah.'
+    };
+    function updateUI() {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', !dreidelMode && b.dataset.mode === mode));
+      document.querySelectorAll('.res-btn').forEach(b => b.classList.toggle('active', (b.dataset.res === 'large') === isLarge));
+      document.getElementById('mode-desc').textContent = dreidelMode
+        ? 'Interactive Dreidel spin! Press Select/Knob on the clock to land on Nun, Gimel, Hay, or Shin.'
+        : DESCS[mode];
+      document.getElementById('phase-badge').textContent = isLarge ? '52×16 · Ulanzi TC002' : '32×8 · Ulanzi TC001';
+    }
+    document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => {
+      dreidelMode = false; mode = b.dataset.mode; if (mode === 'jokes') showCount++; startMs = performance.now(); updateUI();
+    }));
+    document.getElementById('night-select').addEventListener('change', e => {
+      activeNight = parseInt(e.target.value, 10); startMs = performance.now();
+    });
+    document.querySelectorAll('.res-btn').forEach(b => b.addEventListener('click', () => {
+      isLarge = b.dataset.res === 'large'; W = isLarge ? 52 : 32; H = isLarge ? 16 : 8; fb = new Uint32Array(W * H); updateUI();
+    }));
+    document.getElementById('btn-dreidel').addEventListener('click', () => {
+      dreidelMode = true; dreidelStartMs = performance.now(); dreidelResult = (dreidelResult + 1) % 4; updateUI();
+    });
+    updateUI();
+    requestAnimationFrame(renderFrame);
+  </script>
+</body>
+</html>
