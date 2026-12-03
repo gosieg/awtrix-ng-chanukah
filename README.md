@@ -16,7 +16,7 @@ A native **Berry** app for **AWTRIX NG** (Ulanzi TC001 / TC002 / ESP32 32×8 & 5
 - **Auto-Hide Off-Season:** Uses `should_show()` to stay out of your clock rotation outside Chanukah, with an optional pre-Chanukah countdown (default 7 days before Night 1).
 - **Phase 1 — Animated 9-Branch Hanukkiah:** Lights the Shamash and each night's candles sequentially in traditional right-to-left placement (left-to-right lighting order) with colorful candle wax, flickering flames, and twinkling stars.
 - **Phase 2 — Spinning Dreidel & Funny Text:** Transitions to an animated spinning dreidel on the left with rotating, night-specific Chanukah one-liners scrolling across the right.
-- **Interactive Dreidel Button:** Press the **Select** (middle) button while the app is on screen to spin the dreidel and land on **נ (Nun)**, **ג (Gimel)**, **ה (Hay)**, or **ש (Shin)**!
+- **Interactive Dreidel & Controls:** Press **Select** (middle button) to spin the dreidel—tap **Left** / **Right** while it spins to call your lucky letter (**NUN**, **GIMEL**, **HAY**, or **SHIN**) for a `CALLED IT!` celebration! Outside the game, **Left** / **Right** cycle jokes (or toggle Countdown ↔ Menorah scene). The rotary **Knob** stays global.
 
 ## Installation
 

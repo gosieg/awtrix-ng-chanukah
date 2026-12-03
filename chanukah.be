@@ -18,10 +18,12 @@ class Chanukah
   var candle_colors
   var dates
 
-  # Interactive dreidel spin state (press Select or Knob)
+  # Interactive dreidel spin state (Select spins, Left/Right call your letter mid-spin)
   var dreidel_mode
   var dreidel_start_ms
   var dreidel_result
+  var dreidel_pick
+  var dreidel_short
   var dreidel_labels
   var dreidel_glyphs
 
@@ -42,6 +44,8 @@ class Chanukah
     self.dreidel_mode = false
     self.dreidel_start_ms = 0
     self.dreidel_result = 0
+    self.dreidel_pick = -1
+    self.dreidel_short = ["NUN", "GIMEL", "HAY", "SHIN"]
 
     self.sundown_hour = store.get("sundown_hour")
     if self.sundown_hour == nil self.sundown_hour = 17 end
@@ -286,10 +290,41 @@ class Chanukah
   end
 
   def on_button(btn)
-    if btn == "select" || btn == "knob"
+    if btn == "select"
       self.dreidel_mode = true
       self.dreidel_start_ms = now_ms()
       self.dreidel_result = ((now_ms() / 7) + self.show_count) % 4
+      self.dreidel_pick = -1
+      return true
+    elif btn == "left" || btn == "right"
+      if self.dreidel_mode
+        var dt = now_ms() - self.dreidel_start_ms
+        if dt < 1600
+          # Call your lucky letter while the dreidel spins!
+          var step = (btn == "right") ? 1 : -1
+          if self.dreidel_pick < 0
+            self.dreidel_pick = (btn == "right") ? 1 : 0
+          else
+            self.dreidel_pick = (self.dreidel_pick + step + 4) % 4
+          end
+          # Slight spin nudge so calling affects the roll
+          self.dreidel_result = ((now_ms() / 5) + self.dreidel_pick + self.show_count) % 4
+        elif dt > 2000
+          self.dreidel_mode = false
+          self.start_ms = now_ms()
+        end
+      elif self.active_night == 0 && self.days_until >= 0
+        # Toggle between Countdown (0-10s) and Menorah scene (10-20s)
+        var el = now_ms() - self.start_ms
+        self.start_ms = (el < 10000) ? (now_ms() - 10000) : now_ms()
+      else
+        var step = (btn == "right") ? 1 : -1
+        var pool = (self.active_night >= 1) ? self.jokes[self.active_night - 1] : nil
+        var n = (pool != nil) ? size(pool) : 1
+        self.show_count = (self.show_count + step + n) % n
+        self.pick_message()
+        self.start_ms = now_ms() - 4400
+      end
       return true
     end
     return false
@@ -489,24 +524,31 @@ class Chanukah
 
   def draw_dreidel_game_large()
     var dt = now_ms() - self.dreidel_start_ms
-    if dt < 1200
+    if dt < 1600
       var wobble = ((dt / 60) % 5) - 2
-      self.draw_dreidel_large(dt * 2, 21 + wobble, 1)
+      if self.dreidel_pick >= 0
+        self.draw_dreidel_large(dt * 2, 3 + wobble, 1)
+        text(16, 6, "PICK:", 0x55CCFF)
+        text(16, 14, "<" + self.dreidel_short[self.dreidel_pick] + ">", 0xFFCC22)
+      else
+        self.draw_dreidel_large(dt * 2, 21 + wobble, 1)
+      end
     else
+      var called_it = (self.dreidel_pick >= 0 && self.dreidel_pick == self.dreidel_result)
       var msg = self.dreidel_labels[self.dreidel_result]
       var mw = text_ink_width(msg)
-      var st = dt - 1200
+      var st = dt - 1600
       var sx = width() - ((st / 50) % (mw + width()))
-      text(sx, 14, msg, 0xFFCC22)
+      text(sx, 14, msg, called_it ? 0x44FF88 : 0xFFCC22)
 
       # Mask left panel & draw 2x Hebrew letter badge
       rect_fill(0, 0, 13, 16, 0x000000)
-      rect_fill(1, 1, 10, 14, 0x0B245A)
+      rect_fill(1, 1, 10, 14, called_it ? 0x0B4A2A : 0x0B245A)
       self.draw_glyph_2x(self.dreidel_result, 3, 3, 0xFFFFFF)
 
-      text(14, 6, "DREIDEL!", 0x55CCFF)
+      text(14, 6, called_it ? "CALLED IT!" : "DREIDEL!", called_it ? 0x44FF88 : 0x55CCFF)
 
-      if dt > 6200
+      if dt > 6800
         self.dreidel_mode = false
         self.start_ms = now_ms()
       end
@@ -607,15 +649,16 @@ class Chanukah
       pixel(cx, 6, 0x2288FF)
       pixel(cx, 7, 0xFFCC22)
     else
-      var msg = self.dreidel_labels[self.dreidel_result]
+      var called_it = (self.dreidel_pick >= 0 && self.dreidel_pick == self.dreidel_result)
+      var msg = (called_it ? "CALLED IT! " : "") + self.dreidel_labels[self.dreidel_result]
       var mw = text_ink_width(msg)
       var st = dt - 1200
       var sx = 32 - ((st / 55) % (mw + 36))
-      text(sx, 6, msg, 0xFFCC22)
+      text(sx, 6, msg, called_it ? 0x44FF88 : 0xFFCC22)
       rect_fill(0, 0, 9, 8, 0x000000)
-      rect_fill(1, 0, 7, 8, 0x0A2255)
+      rect_fill(1, 0, 7, 8, called_it ? 0x0B4A2A : 0x0A2255)
       self.draw_glyph_small(self.dreidel_result, 3, 1, 0xFFFFFF)
-      if dt > 6200
+      if dt > 6800
         self.dreidel_mode = false
         self.start_ms = now_ms()
       end
