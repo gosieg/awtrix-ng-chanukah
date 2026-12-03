@@ -277,6 +277,9 @@ class Chanukah
   end
 
   def duration()
+    if self.dreidel_mode
+      return 60000
+    end
     # Countdown mode: 10s static countdown + 10s empty menorah
     if self.active_night == 0 && self.days_until >= 0
       return 20000
@@ -538,7 +541,8 @@ class Chanukah
       var msg = self.dreidel_labels[self.dreidel_result]
       var mw = text_ink_width(msg)
       var st = dt - 1600
-      var sx = width() - ((st / 50) % (mw + width()))
+      var scroll_done = (mw + width() + 8) * 50
+      var sx = width() - (st / 50)
       text(sx, 14, msg, called_it ? 0x44FF88 : 0xFFCC22)
 
       # Mask left panel & draw 2x Hebrew letter badge
@@ -548,7 +552,7 @@ class Chanukah
 
       text(14, 6, called_it ? "CALLED IT!" : "DREIDEL!", called_it ? 0x44FF88 : 0x55CCFF)
 
-      if dt > 6800
+      if st >= scroll_done
         self.dreidel_mode = false
         self.start_ms = now_ms()
       end
@@ -653,12 +657,13 @@ class Chanukah
       var msg = (called_it ? "CALLED IT! " : "") + self.dreidel_labels[self.dreidel_result]
       var mw = text_ink_width(msg)
       var st = dt - 1200
-      var sx = 32 - ((st / 55) % (mw + 36))
+      var scroll_done = (mw + 32 + 8) * 55
+      var sx = 32 - (st / 55)
       text(sx, 6, msg, called_it ? 0x44FF88 : 0xFFCC22)
       rect_fill(0, 0, 9, 8, 0x000000)
       rect_fill(1, 0, 7, 8, called_it ? 0x0B4A2A : 0x0A2255)
       self.draw_glyph_small(self.dreidel_result, 3, 1, 0xFFFFFF)
-      if dt > 6800
+      if st >= scroll_done
         self.dreidel_mode = false
         self.start_ms = now_ms()
       end

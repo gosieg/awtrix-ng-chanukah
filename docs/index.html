@@ -346,11 +346,12 @@
           } else {
             const calledIt = (dreidelPick >= 0 && dreidelPick === dreidelResult);
             const msg = DREIDEL_LABELS[dreidelResult], mw = text_ink_width(msg);
-            text(W - (Math.floor((dt - 1600) / 50) % (mw + W)), 14, msg, calledIt ? 0x44FF88 : 0xFFCC22);
+            const st = dt - 1600, scrollDone = (mw + W + 8) * 50;
+            text(W - Math.floor(st / 50), 14, msg, calledIt ? 0x44FF88 : 0xFFCC22);
             rect_fill(0, 0, 13, 16, 0); rect_fill(1, 1, 10, 14, calledIt ? 0x0B4A2A : 0x0B245A);
             draw_glyph_2x(dreidelResult, 3, 3, 0xFFFFFF);
             text(14, 6, calledIt ? "CALLED IT!" : "DREIDEL!", calledIt ? 0x44FF88 : 0x55CCFF);
-            if (dt > 6800) { dreidelMode = false; startMs = now; updateUI(); }
+            if (st >= scrollDone) { dreidelMode = false; startMs = now; updateUI(); }
           }
         } else {
           if (dt < 1200) {
@@ -360,10 +361,11 @@
           } else {
             const calledIt = (dreidelPick >= 0 && dreidelPick === dreidelResult);
             const msg = (calledIt ? "CALLED IT! " : "") + DREIDEL_LABELS[dreidelResult], mw = text_ink_width(msg);
-            text(32 - (Math.floor((dt - 1200) / 55) % (mw + 36)), 6, msg, calledIt ? 0x44FF88 : 0xFFCC22);
+            const st = dt - 1200, scrollDone = (mw + 32 + 8) * 55;
+            text(32 - Math.floor(st / 55), 6, msg, calledIt ? 0x44FF88 : 0xFFCC22);
             rect_fill(0, 0, 9, 8, 0); rect_fill(1, 0, 7, 8, calledIt ? 0x0B4A2A : 0x0A2255);
             draw_glyph_small(dreidelResult, 3, 1, 0xFFFFFF);
-            if (dt > 6800) { dreidelMode = false; startMs = now; updateUI(); }
+            if (st >= scrollDone) { dreidelMode = false; startMs = now; updateUI(); }
           }
         }
       } else if (mode === 'menorah') {
