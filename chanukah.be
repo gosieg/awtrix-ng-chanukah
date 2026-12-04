@@ -1,11 +1,15 @@
 # @name Chanukah
 # @desc Animated menorah, spinning dreidel & night-aware Chanukah humor (52x16 & 32x8)
-# @version 1.6
-# @config sundown_hour number "Candle-lighting hour (24h)" default=17 min=15 max=22
-# @config sundown_minute number "Candle-lighting minute" default=0 min=0 max=59
+# @version 1.7
+# @config latitude text "Latitude (for auto local sunset)" default="" hint="e.g. 30.2672"
+# @config longitude text "Longitude (for auto local sunset)" default="" hint="e.g. -97.7431"
+# @config sundown_hour number "Fallback sunset hour (24h)" default=17 min=15 max=22
+# @config sundown_minute number "Fallback sunset minute" default=0 min=0 max=59
 # @config countdown_days number "Countdown days before Night 1" default=7 min=0 max=30
 # @config test_night number "Test night (0=auto, 1-8=force)" default=0 min=0 max=8
 # @config always_show bool "Always show (off-season preview)" default=false
+
+import json
 
 class Chanukah
   var start_ms
@@ -28,8 +32,14 @@ class Chanukah
   var dreidel_glyphs
 
   # Config values
+  var latitude
+  var longitude
   var sundown_hour
   var sundown_minute
+  var eff_sun_hour
+  var eff_sun_minute
+  var sunset_day
+  var sunset_retry_ticks
   var countdown_days
   var test_night
   var always_show
@@ -47,11 +57,22 @@ class Chanukah
     self.dreidel_pick = -1
     self.dreidel_short = ["NUN", "GIMEL", "HAY", "SHIN"]
 
+    self.latitude = store.get("latitude")
+    if self.latitude == nil self.latitude = "" else self.latitude = str(self.latitude) end
+
+    self.longitude = store.get("longitude")
+    if self.longitude == nil self.longitude = "" else self.longitude = str(self.longitude) end
+
     self.sundown_hour = store.get("sundown_hour")
     if self.sundown_hour == nil self.sundown_hour = 17 end
 
     self.sundown_minute = store.get("sundown_minute")
     if self.sundown_minute == nil self.sundown_minute = 0 end
+
+    self.eff_sun_hour = self.sundown_hour
+    self.eff_sun_minute = self.sundown_minute
+    self.sunset_day = -1
+    self.sunset_retry_ticks = 0
 
     self.countdown_days = store.get("countdown_days")
     if self.countdown_days == nil self.countdown_days = 7 end
@@ -200,7 +221,7 @@ class Chanukah
 
     var diff = today_doy - start_doy
     var now_mins = h * 60 + minute()
-    var sun_mins = self.sundown_hour * 60 + self.sundown_minute
+    var sun_mins = self.eff_sun_hour * 60 + self.eff_sun_minute
     var past_sundown = (now_mins >= sun_mins)
 
     var night = 0
@@ -265,8 +286,47 @@ class Chanukah
     self.show_count += 1
   end
 
+  # Fetch today's local sunset from Open-Meteo when latitude & longitude are configured
+  def fetch_sunset()
+    if size(self.latitude) == 0 || size(self.longitude) == 0 return end
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + self.latitude + "&longitude=" + self.longitude + "&daily=sunset&timezone=auto&forecast_days=1"
+    http.get(url, / body, status -> self.on_sunset(body, status))
+  end
+
+  def on_sunset(body, status)
+    if body == nil return end
+    var data = json.load(body)
+    if !isinstance(data, map) return end
+    var daily = data.find("daily")
+    if !isinstance(daily, map) return end
+    var arr = daily.find("sunset")
+    if !isinstance(arr, list) || size(arr) == 0 return end
+    var s = str(arr[0])
+    # Expected ISO local string: "YYYY-MM-DDTHH:MM"
+    if size(s) >= 16
+      var sh = int(s[11 .. 12])
+      var sm = int(s[14 .. 15])
+      if sh >= 12 && sh <= 23 && sm >= 0 && sm <= 59
+        self.eff_sun_hour = sh
+        self.eff_sun_minute = sm
+        self.sunset_day = day()
+        self.update_calendar()
+      end
+    end
+  end
+
   # Called ~once per second by AWTRIX NG (even when autoTransition is off / app is pinned)
   def loop()
+    var d = day()
+    if d >= 1 && self.sunset_day != d && size(self.latitude) > 0 && size(self.longitude) > 0
+      if self.sunset_retry_ticks <= 0
+        self.sunset_retry_ticks = 900 # retry every 15 min if offline/failed
+        self.fetch_sunset()
+      else
+        self.sunset_retry_ticks -= 1
+      end
+    end
+
     var prev_night = self.active_night
     var prev_days = self.days_until
     self.update_calendar()
@@ -676,7 +736,7 @@ class Chanukah
   end
 
   def sunset_remaining_sec()
-    var target = self.sundown_hour * 3600 + self.sundown_minute * 60
+    var target = self.eff_sun_hour * 3600 + self.eff_sun_minute * 60
     var cur = hour() * 3600 + minute() * 60 + second()
     var rem = target - cur
     if rem < 0 return 0 end
