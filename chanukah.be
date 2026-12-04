@@ -1,6 +1,6 @@
 # @name Chanukah
 # @desc Animated menorah, spinning dreidel & night-aware Chanukah humor (52x16 & 32x8)
-# @version 1.7
+# @version 1.8
 # @config latitude text "Latitude (for auto local sunset)" default="" hint="e.g. 30.2672"
 # @config longitude text "Longitude (for auto local sunset)" default="" hint="e.g. -97.7431"
 # @config sundown_hour number "Fallback sunset hour (24h)" default=17 min=15 max=22
@@ -561,19 +561,21 @@ class Chanukah
     # Left panel: spinning dreidel
     self.draw_dreidel_large(scroll_t, 1, 1)
 
-    # Top-right header: Night badge + mini glowing candle pips
+    # Top-right header: Night badge + compact 8px mini-menorah bar (x = 44..51)
+    # Leaves x = 14..42 (29px) completely clear so "NIGHT 1".."NIGHT 8" never overlap
     var nights = self.effective_nights()
     if nights >= 1
-      text(14, 6, "NIGHT " + str(nights), 0x88DDFF)
-      # 8 tiny candle pips at far right (x = 36..50, y = 2..5)
+      var lbl = "NIGHT " + str(nights)
+      text(14, 6, lbl, 0x88DDFF)
+      # Gold mini-menorah base bar at x = 44..51, y = 5
+      rect_fill(44, 5, 8, 1, 0xAA6E08)
+      # 8 compact candle pips right-to-left (x = 51 down to 44)
       for i : 0 .. 7
-        var px = 50 - i * 2
+        var px = 51 - i
         if i < nights
           pixel(px, 2, self.flame_color(i, scroll_t))
           pixel(px, 3, self.candle_colors[i])
           pixel(px, 4, self.candle_colors[i])
-        else
-          pixel(px, 4, 0x222A3A)
         end
       end
     elif self.days_until == 0
