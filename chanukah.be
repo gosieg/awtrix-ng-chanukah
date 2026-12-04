@@ -1,6 +1,6 @@
 # @name Chanukah
 # @desc Animated menorah, spinning dreidel & night-aware Chanukah humor (52x16 & 32x8)
-# @version 1.5
+# @version 1.6
 # @config sundown_hour number "Candle-lighting hour (24h)" default=17 min=15 max=22
 # @config sundown_minute number "Candle-lighting minute" default=0 min=0 max=59
 # @config countdown_days number "Countdown days before Night 1" default=7 min=0 max=30
@@ -700,10 +700,13 @@ class Chanukah
         self.start_ms = now_ms()
         return
       end
-      var rh = rem / 3600
-      var rm = (rem % 3600) / 60
-      var rs = rem % 60
-      top_line = self.pad2(rh) + ":" + self.pad2(rm) + ":" + self.pad2(rs)
+      if rem >= 60
+        var rh = rem / 3600
+        var rm = (rem % 3600) / 60
+        top_line = self.pad2(rh) + ":" + self.pad2(rm) + " TO"
+      else
+        top_line = self.pad2(rem) + "S TO"
+      end
     elif self.days_until == 1
       top_line = "1 DAY TO"
     elif self.days_until < 10
