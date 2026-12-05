@@ -1,6 +1,6 @@
 # @name Chanukah
 # @desc Animated menorah, spinning dreidel & night-aware Chanukah humor (52x16 & 32x8)
-# @version 1.8
+# @version 1.9
 # @config latitude text "Latitude (for auto local sunset)" default="" hint="e.g. 30.2672"
 # @config longitude text "Longitude (for auto local sunset)" default="" hint="e.g. -97.7431"
 # @config sundown_hour number "Fallback sunset hour (24h)" default=17 min=15 max=22
@@ -15,10 +15,14 @@ class Chanukah
   var start_ms
   var show_count
   var jokes
+  var daytime_jokes
+  var star_glyph
   var current_text
   var text_w
   var active_night
   var days_until
+  var is_daytime
+  var pre_night
   var candle_colors
   var dates
 
@@ -49,6 +53,8 @@ class Chanukah
     self.show_count = 0
     self.active_night = 0
     self.days_until = -1
+    self.is_daytime = false
+    self.pre_night = 0
     self.current_text = ""
     self.text_w = 0
     self.dreidel_mode = false
@@ -154,6 +160,33 @@ class Chanukah
       ]
     ]
 
+    # General daytime "Happy Chanukah" jokes (6:00 AM to 30 min before sunset, Days 2-8)
+    self.daytime_jokes = [
+      "CHAG SAMEACH! LATKES FOR BREAKFAST COUNT AS HASHBROWNS!",
+      "HAPPY CHANUKAH! SPINNING DREIDELS & FRYING POTATOES!",
+      "DAYTIME PSA: APPLESAUCE & SOUR CREAM ARE BOTH RIGHT.",
+      "CHAG SAMEACH! STILL FINDING GELT FOIL EVERYWHERE!",
+      "HAPPY CHANUKAH! 8 DAYS OF LIGHT, LATKES & ZERO DIETS!",
+      "PRESS SELECT TO SPIN THE DREIDEL! MAY GIMEL BE WITH YOU!",
+      "SUFGANIYOT CHECK: POWDERED SUGAR ON YOUR SHIRT YET?",
+      "FUN FACT: CHANUKAH HAS 16 VALID SPELLINGS. PROBABLY."
+    ]
+
+    # 9x11 pixel Star of David (Magen David) for daytime Happy Chanukah mode
+    self.star_glyph = [
+      "000010000",
+      "000101000",
+      "001000100",
+      "111111111",
+      "010000010",
+      "001000100",
+      "010000010",
+      "111111111",
+      "001000100",
+      "000101000",
+      "000010000"
+    ]
+
     self.dreidel_labels = [
       "NUN! NOTHING!",
       "GIMEL! ALL GELT!",
@@ -193,6 +226,8 @@ class Chanukah
     if self.test_night >= 1 && self.test_night <= 8
       self.active_night = self.test_night
       self.days_until = 0
+      self.is_daytime = false
+      self.pre_night = 0
       return
     end
 
@@ -234,15 +269,34 @@ class Chanukah
     if night >= 1 && night <= 8
       self.active_night = night
       self.days_until = 0
+      # After Night 1: daytime "Happy Chanukah" mode from 6:00 AM to 30 min before sunset
+      if !past_sundown && now_mins >= 360
+        if night == 8 || now_mins < (sun_mins - 30)
+          self.is_daytime = true
+          self.pre_night = 0
+        else
+          self.is_daytime = false
+          self.pre_night = night + 1
+        end
+      else
+        self.is_daytime = false
+        self.pre_night = 0
+      end
     elif diff < 0
       self.active_night = 0
       self.days_until = -diff
+      self.is_daytime = false
+      self.pre_night = 0
     elif diff == 0 && !past_sundown
       self.active_night = 0
       self.days_until = 0
+      self.is_daytime = false
+      self.pre_night = 0
     else
       self.active_night = 0
       self.days_until = -1
+      self.is_daytime = false
+      self.pre_night = 0
     end
   end
 
@@ -258,7 +312,10 @@ class Chanukah
   end
 
   def pick_message()
-    if self.active_night >= 1
+    if self.is_daytime
+      var line = self.daytime_jokes[self.show_count % size(self.daytime_jokes)]
+      self.current_text = line
+    elif self.active_night >= 1
       var pool = self.jokes[self.active_night - 1]
       var line = pool[self.show_count % size(pool)]
       if height() >= 16
@@ -329,8 +386,10 @@ class Chanukah
 
     var prev_night = self.active_night
     var prev_days = self.days_until
+    var prev_daytime = self.is_daytime
+    var prev_pre = self.pre_night
     self.update_calendar()
-    if self.active_night != prev_night || self.days_until != prev_days
+    if self.active_night != prev_night || self.days_until != prev_days || self.is_daytime != prev_daytime || self.pre_night != prev_pre
       self.pick_message()
       self.start_ms = now_ms()
     end
@@ -340,8 +399,8 @@ class Chanukah
     if self.dreidel_mode
       return 60000
     end
-    # Countdown mode: 10s static countdown + 10s empty menorah
-    if self.active_night == 0 && self.days_until >= 0
+    # Countdown mode (pre-Chanukah or 30-min pre-sunset window): 10s countdown + 10s menorah
+    if (self.active_night == 0 && self.days_until >= 0) || self.pre_night >= 2
       return 20000
     end
     var scroll_px = self.text_w + width()
@@ -745,6 +804,70 @@ class Chanukah
     return rem
   end
 
+  def draw_star_of_david_large(t, ox, oy)
+    for r : 0 .. 10
+      var row_str = self.star_glyph[r]
+      for c : 0 .. 8
+        if row_str[c] == "1"
+          var wave = ((t / 90) + r + c) % 10
+          var col = 0x2288FF
+          if wave == 0 || wave == 1
+            col = 0xFFFFFF
+          elif wave == 2 || wave == 3
+            col = 0x66CCFF
+          elif wave == 6
+            col = 0xFFCC33
+          end
+          pixel(ox + c, oy + r, col)
+        end
+      end
+    end
+  end
+
+  def draw_daytime_intro_large(t)
+    # Left panel: shimmering Star of David + subtle divider
+    self.draw_star_of_david_large(t, 2, 2)
+    rect_fill(12, 1, 1, 14, 0x102244)
+
+    # Right panel (x = 14..51, 38px wide): static centered HAPPY / CHANUKAH
+    var top_line = "HAPPY"
+    var bot_line = "CHANUKAH"
+    var top_x = 14 + (38 - text_ink_width(top_line)) / 2
+    var bot_x = 14 + (38 - text_ink_width(bot_line)) / 2
+    text(top_x, 6, top_line, 0xFFCC33)
+    text(bot_x, 14, bot_line, 0x55CCFF)
+
+    # Subtle twinkling corner sparkles
+    var st = (t / 240) % 4
+    var s1 = (st == 0 || st == 2) ? 0x112255 : 0xFFCC33
+    var s2 = (st == 1 || st == 3) ? 0x112255 : 0x55CCFF
+    pixel(15, 1, s1)
+    pixel(50, 1, s2)
+    pixel(15, 7, s2)
+    pixel(50, 7, s1)
+  end
+
+  def draw_daytime_scroll_large(scroll_t)
+    var scroll_x = width() - (scroll_t / 52)
+    var txt_col = (self.show_count % 2 == 0) ? 0xFFCC33 : 0x55CCFF
+
+    # Bottom-right scrolling daytime Chanukah humor
+    text(scroll_x, 14, self.current_text, txt_col)
+
+    # Mask left panel & draw spinning dreidel
+    rect_fill(0, 0, 13, 16, 0x000000)
+    rect_fill(12, 1, 1, 14, 0x102244)
+    self.draw_dreidel_large(scroll_t, 1, 1)
+
+    # Top-right header: centered CHANUKAH with twinkling gold stars
+    var hdr = "CHANUKAH"
+    var hx = 14 + (38 - text_ink_width(hdr)) / 2
+    text(hx, 6, hdr, 0x88DDFF)
+    var st = (scroll_t / 260) % 2
+    pixel(14, 3, st == 0 ? 0xFFCC33 : 0x3366AA)
+    pixel(51, 3, st == 1 ? 0xFFCC33 : 0x3366AA)
+  end
+
   def draw_countdown_large(t)
     # Left panel: spinning dreidel + subtle divider
     self.draw_dreidel_large(t, 1, 1)
@@ -752,11 +875,11 @@ class Chanukah
 
     # Right panel (x = 14..51, 38px wide): static, centered, no scrolling
     var top_line = ""
-    var bot_line = "CHANUKAH"
-    if self.days_until == 0
+    var bot_line = (self.pre_night >= 2) ? ("NIGHT " + str(self.pre_night)) : "CHANUKAH"
+    if self.days_until == 0 || self.pre_night >= 2
       var rem = self.sunset_remaining_sec()
       if rem == 0
-        # Sunset reached! Seamlessly transition into Night 1
+        # Sunset reached! Seamlessly transition into tonight's candle lighting
         self.update_calendar()
         self.pick_message()
         self.start_ms = now_ms()
@@ -825,8 +948,9 @@ class Chanukah
 
     var elapsed = now_ms() - self.start_ms
 
-    # Countdown mode (before Night 1): cycle 10s static countdown <-> 10s empty menorah
-    if self.active_night == 0 && self.days_until >= 0
+    # Countdown mode (before Night 1, or 30 min before sunset for Nights 2-8):
+    # cycle 10s static countdown <-> 10s menorah
+    if (self.active_night == 0 && self.days_until >= 0) || self.pre_night >= 2
       if (elapsed / 10000) % 2 == 0
         if is_large
           self.draw_countdown_large(elapsed)
@@ -839,6 +963,39 @@ class Chanukah
         else
           self.draw_menorah_small(elapsed % 10000)
         end
+      end
+      return
+    end
+
+    # Daytime "Happy Chanukah" mode (6:00 AM to 30 min before sunset, Days 2-8)
+    if self.is_daytime
+      if elapsed < 5000
+        if is_large
+          self.draw_daytime_intro_large(elapsed)
+        else
+          self.draw_dreidel_small(elapsed)
+          text(10, 6, "CHANUKAH", 0xFFCC33)
+        end
+        return
+      end
+
+      var dscroll_t = elapsed - 5000
+      var dscroll_done = (self.text_w + width() + 16) * 52
+      if dscroll_t >= dscroll_done
+        self.show_count += 1
+        self.pick_message()
+        self.start_ms = now_ms()
+        return
+      end
+
+      if is_large
+        self.draw_daytime_scroll_large(dscroll_t)
+      else
+        var dsx = 32 - (dscroll_t / 55)
+        var dcol = (self.show_count % 2 == 0) ? 0xFFCC33 : 0x55CCFF
+        text(dsx, 6, self.current_text, dcol)
+        rect_fill(0, 0, 9, 8, 0x000000)
+        self.draw_dreidel_small(dscroll_t)
       end
       return
     end
